@@ -25,7 +25,14 @@ def get_yahoo_data(symbol, start_date, end_date, dividends=True):
     pandas.DataFrame
         Stock data (in OHLCAV format) for the specified company and date range
     """
-    df = yf.download(symbol, start=start_date, end=end_date)
+    # Keep raw prices separate from adjusted prices and dividend cash flows.
+    df = yf.download(symbol, start=start_date, end=end_date, auto_adjust=False)
+    if isinstance(df.columns, pd.MultiIndex) and "Ticker" in df.columns.names:
+        if df.columns.get_level_values("Ticker").nunique() > 1:
+            raise ValueError("get_yahoo_data expects a single ticker")
+        df.columns = df.columns.droplevel("Ticker")
+    if "Adj Close" not in df.columns:
+        df["Adj Close"] = float("nan")
     df = df.reset_index()
     rename_dict = {
         "Date": "dt",
@@ -37,16 +44,15 @@ def get_yahoo_data(symbol, start_date, end_date, dividends=True):
         "Volume": "volume",
         "Dividends": "dividend",
     }
+    df["Dividends"] = 0.0
     if dividends:
-        ticker = yf.Ticker(symbol)
-        div_df = ticker.dividends
-
-        if div_df.shape[0] > 0:
-            df = df.join(div_df, how="left", on="Date")
-        else:
-            df["dividend"] = 0
-    else:
-        df["Dividends"] = 0
+        payments = yf.Ticker(symbol).dividends
+        if not payments.empty:
+            # Match exchange-local calendar dates without shifting them to UTC.
+            payments = payments.tz_localize(None)
+            payments = payments.groupby(payments.index.normalize()).sum()
+            dates = df["Date"].dt.tz_localize(None).dt.normalize()
+            df["Dividends"] = dates.map(payments)
 
     rename_list = [
         "dt",
