@@ -194,6 +194,8 @@ backtest("sentiment", data, sentiments=sentiments, senti=0.2)
 ```
 ![](./docs/assets/sentiment.png)
 
+To feed the same strategy with a daily sentiment index from the AssetFeed API instead, see [examples/assetfeed_sentiment.py](examples/assetfeed_sentiment.py) ([docs](docs/docusaurus/docs/assetfeed_sentiment.md)).
+
 ### Multi Strategy
 
 Multiple registered strategies can be utilized together in an OR fashion, where buy or sell signals are applied when at least one of the strategies trigger them.
